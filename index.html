@@ -66,13 +66,138 @@ html,body{margin:0;background:#07080B;color:#F3F2EF}
 .lk-spin{width:30px;height:30px;margin:0 auto;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--acc);animation:lkr .8s linear infinite}
 @keyframes lkr{to{transform:rotate(360deg)}}
 </style>
+<link rel="preload" href="fonts/nunito-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// intro: pora dnia jak w apce (ustawienie z Profilu albo słońce w środku Polski), zanim cokolwiek się narysuje
+(function(){try{var t='auto';try{var s=JSON.parse(localStorage.getItem('arkusz2027:v1')||'{}');t=(s.set&&s.set.theme)||'auto'}catch(e){}
+var M={swit:'dzien',zlota:'zachod',noc:'noc'},p=M[t];
+if(!p){var d=new Date(),m=d.getHours()*60+d.getMinutes(),lat=52.1,lon=19.4,rad=Math.PI/180,N=Math.floor((d-new Date(d.getFullYear(),0,0))/864e5),g=2*Math.PI/365*(N-1);
+var eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
+var dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
+var ha=Math.acos(Math.max(-1,Math.min(1,Math.cos(90.833*rad)/(Math.cos(lat*rad)*Math.cos(dec))-Math.tan(lat*rad)*Math.tan(dec))))/rad,tz=-d.getTimezoneOffset();
+var rise=720-4*(lon+ha)-eq+tz,set=720-4*(lon-ha)-eq+tz;p=m>=set+25||m<rise-40?'noc':m>=set-100?'zachod':'dzien'}
+document.documentElement.setAttribute('data-mqt',p)}catch(e){}})();
+</script>
+<style id="mq-in-css">
+#mq-in{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483600;overflow:hidden;-webkit-tap-highlight-color:transparent;--wm:#0E1116;--eye:#FFFFFF;--acc:#D98E3A}
+[data-mqt=zachod] #mq-in{--wm:#FFF6EA;--eye:#B8777E;--acc:#F0B562}
+[data-mqt=noc] #mq-in{--wm:#F3F2EF;--eye:#07080B;--acc:#E8B86A}
+.mqi-bg{position:absolute;top:0;right:0;bottom:0;left:0;background:#FFFFFF}
+[data-mqt=zachod] .mqi-bg{background:linear-gradient(180deg,#4E4170 0%,#7C668A 28%,#B8777E 50%,#E39470 70%,#F7A766 86%,#F9BC79 100%)}
+[data-mqt=noc] .mqi-bg{background:#07080B}
+.mqi-w{position:absolute;left:50%;top:50%;transform-origin:50% 50%}
+.mqi-f{transform-origin:50% 50%}
+.mqi-wm{position:relative;display:inline-flex;align-items:baseline;font:900 min(64px,16vw)/1 Nunito,'Hanken Grotesk',sans-serif;letter-spacing:-.02em;color:var(--wm);white-space:nowrap}
+.mqi-L,.mqi-R{display:inline-block;position:relative;z-index:1}
+.mqi-wm b{display:inline-block;font-weight:900;opacity:0}
+.mqi-oo{display:inline-flex;margin:0 .02em;align-self:baseline;position:relative;z-index:2;animation:mqiIn .46s cubic-bezier(.2,.7,.3,1) both}
+.mqi-oo svg{display:block;flex:none;width:1.115em;height:.54em;transform:translateY(.02em);overflow:visible}
+.mqi-ein{fill:var(--eye)}
+.mqi-pu{transform-box:fill-box;transform-origin:50% 50%}
+#mq-in.idle .mqi-pu{animation:mqiLook 6.2s 1.2s infinite}
+.mqi-ul{position:absolute;left:0;top:1.12em;width:100%;height:.2em;overflow:visible;opacity:0}
+.mqi-ul path{fill:none;stroke:var(--acc);stroke-width:5;stroke-linecap:round}
+.mqi-off{position:absolute;left:0;right:0;top:calc(50% + 56px);margin:0;padding:0 24px;text-align:center;font:600 16px/1.3 'Hanken Grotesk',system-ui,sans-serif;color:var(--wm);opacity:0;transition:opacity .6s}
+.mqi-off.on{opacity:.55}
+html.mq-hidewm #view .wm{visibility:hidden}
+@keyframes mqiIn{0%{opacity:0;transform:scale(1.6)}30%{opacity:1}74%{transform:scale(.97)}100%{opacity:1;transform:none}}
+@keyframes mqiLook{0%,10%{transform:none;animation-timing-function:cubic-bezier(.45,0,.2,1)}13%,30%{transform:translate(-1.6px,.2px);animation-timing-function:cubic-bezier(.45,0,.2,1)}34%,52%{transform:translate(1.6px,.3px);animation-timing-function:cubic-bezier(.45,0,.2,1)}56%,100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.mqi-oo{animation:none}#mq-in.idle .mqi-pu{animation:none}}
+</style>
 </head>
 <body>
+<div id="mq-in" aria-hidden="true"><div class="mqi-bg"></div><div class="mqi-w" id="mqi-w"><div class="mqi-f" id="mqi-f"><div class="mqi-wm" id="mqi-wm"><span class="mqi-L"><b>m</b><b>a</b><b>t</b></span><span class="mqi-oo"><svg viewBox="0 0 41.3 20"><circle class="mqi-ein" cx="10" cy="10" r="8"/><circle class="mqi-ein" cx="31.3" cy="10" r="8"/><defs><clipPath id="mqi-c1" clipPathUnits="userSpaceOnUse"><path id="mqi-k1" d="M2.130 10.000C2.130 5.653 5.653 2.130 10.000 2.130C14.347 2.130 17.870 5.653 17.870 10.000C17.870 14.347 14.347 17.870 10.000 17.870C5.653 17.870 2.130 14.347 2.130 10.000Z"/></clipPath><clipPath id="mqi-c2" clipPathUnits="userSpaceOnUse"><path id="mqi-k2" d="M23.430 10.000C23.430 5.653 26.953 2.130 31.300 2.130C35.647 2.130 39.170 5.653 39.170 10.000C39.170 14.347 35.647 17.870 31.300 17.870C26.953 17.870 23.430 14.347 23.430 10.000Z"/></clipPath></defs><g clip-path="url(#mqi-c1)"><circle class="mqi-pu" cx="10.8" cy="10.4" r="3.7" fill="currentColor"/></g><g clip-path="url(#mqi-c2)"><circle class="mqi-pu" cx="32.1" cy="10.4" r="3.7" fill="currentColor"/></g><path id="mqi-r1" d="M2.130 10.000C2.130 5.653 5.653 2.130 10.000 2.130C14.347 2.130 17.870 5.653 17.870 10.000C17.870 14.347 14.347 17.870 10.000 17.870C5.653 17.870 2.130 14.347 2.130 10.000Z" fill="none" stroke="currentColor" stroke-width="4.26" stroke-linejoin="round" stroke-linecap="round"/><path id="mqi-r2" d="M23.430 10.000C23.430 5.653 26.953 2.130 31.300 2.130C35.647 2.130 39.170 5.653 39.170 10.000C39.170 14.347 35.647 17.870 31.300 17.870C26.953 17.870 23.430 14.347 23.430 10.000Z" fill="none" stroke="currentColor" stroke-width="4.26" stroke-linejoin="round" stroke-linecap="round"/></svg></span><span class="mqi-R"><b>r</b><b>q</b><b>a</b></span><svg class="mqi-ul" id="mqi-ul"><path id="mqi-ulp"/></svg></div></div></div><p class="mqi-off" id="mqi-off">Czekam na internet...</p></div>
+<script>
+// intro: póki apka się wczytuje (albo nie ma sieci), same oczy na środku mrugają i się rozglądają;
+// gdy apka gotowa: litery wysuwają się zza oczu (mat w lewo, rqa w prawo), podkreślenie, znak leci do nagłówka Startu
+(function(){
+const root=document.getElementById('mq-in');if(!root)return;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,g=i=>document.getElementById(i);
+const W=g('mqi-w'),Fm=g('mqi-f'),wm=g('mqi-wm'),bg=root.querySelector('.mqi-bg'),off=g('mqi-off'),ul=g('mqi-ul'),ulp=g('mqi-ulp');
+const Lb=[...root.querySelectorAll('.mqi-L b')],Rb=[...root.querySelectorAll('.mqi-R b')];
+const ring=[g('mqi-r1'),g('mqi-r2')],clip=[g('mqi-k1'),g('mqi-k2')],ein=[...root.querySelectorAll('.mqi-ein')],pu=[...root.querySelectorAll('.mqi-pu')];
+const OUT2='cubic-bezier(.2,.8,.2,1)',IO='cubic-bezier(.45,0,.2,1)',IO2='cubic-bezier(.65,0,.35,1)',FLY='cubic-bezier(.22,1,.36,1)';
+const t0=performance.now();let phase='A',anims=[],gone=false,offT=0,failT=0,CENTER='none',lid=null,ULEN=300,waitNet=false;
+// powieki: kształt oka liczony na nowo (obrys się nie spłaszcza)
+const EYE=[[10,10],[31.3,10]],RR=7.87,KK=.5523*RR,lerp=(a,b,u)=>a+(b-a)*u;
+function eyeD(cx,cy,L){const r=RR,k=KK,q=(ox,oy,zx,zy)=>(cx+lerp(ox,zx,L)).toFixed(3)+' '+(cy+lerp(oy,zy,L)).toFixed(3);
+  return'M'+q(-r,0,-.92*r,.28*r)+'C'+q(-r,-k,-.62*r,.56*r)+' '+q(-k,-r,-.28*r,.62*r)+' '+q(0,-r,0,.62*r)+'C'+q(k,-r,.28*r,.62*r)+' '+q(r,-k,.62*r,.56*r)+' '+q(r,0,.92*r,.28*r)
+  +'C'+q(r,k,.62*r,.56*r)+' '+q(k,r,.28*r,.62*r)+' '+q(0,r,0,.62*r)+'C'+q(-k,r,-.28*r,.62*r)+' '+q(-r,k,-.62*r,.56*r)+' '+q(-r,0,-.92*r,.28*r)+'Z'}
+let lastL=0;function setLid(L){L=Math.round(Math.max(0,Math.min(1,L))*1000)/1000;if(L===lastL)return;lastL=L;EYE.forEach(([cx,cy],i)=>{const d=eyeD(cx,cy,L);ring[i].setAttribute('d',d);clip[i].setAttribute('d',d)})}
+const EASE={in:u=>u*u,out:u=>1-(1-u)**3},blinkL=t=>[[t,0,'in'],[t+75,1],[t+115,1,'out'],[t+265,0]];
+function lidAt(s,t){if(t<=s[0][0])return s[0][1];for(let i=0;i<s.length-1;i++){const[a,la,e]=s[i],[b,lb]=s[i+1];if(t<=b){const u=b>a?(t-a)/(b-a):1;return lerp(la,lb,(EASE[e]||(x=>x))(u))}}return s[s.length-1][1]}
+// same oczy dokładnie na środku ekranu (litery czekają schowane)
+function place(){if(phase!=='A'&&phase!=='wait')return;const w=wm.offsetWidth,h=wm.offsetHeight,oo=wm.querySelector('.mqi-oo');
+  W.style.left=(innerWidth/2-w/2)+'px';W.style.top=(innerHeight/2-h/2)+'px';CENTER='translate('+(-(oo.offsetLeft+oo.offsetWidth/2-w/2)).toFixed(2)+'px,0px)';Fm.style.transform=CENTER}
+place();try{document.fonts.load('900 64px Nunito').then(place,()=>{})}catch(e){}
+addEventListener('resize',place);
+setTimeout(()=>{if(phase==='A'){phase='wait';root.classList.add('idle')}},480);
+// zabezpieczenie: gdyby skorupa nie dała znaku (inny błąd niż brak sieci), oczy nie zostają na zawsze
+setTimeout(()=>{if(!gone&&!waitNet&&(phase==='A'||phase==='wait'))fade(300)},20000);
+let blink=null,nextB=t0+1100;
+function frame(now){if(gone)return;
+  if(phase==='A'||phase==='wait'){if(!RM){if(!blink&&now>nextB)blink={s:now,q:Math.random()<.3?[...blinkL(0),...blinkL(330)]:blinkL(0)};
+    if(blink){const dt=now-blink.s;setLid(lidAt(blink.q,dt));if(dt>blink.q[blink.q.length-1][0]){blink=null;setLid(0);nextB=now+2600+Math.random()*2600}}}}
+  else if(phase==='B'&&lid&&anims.length)setLid(lidAt(lid,anims[0].currentTime||0));
+  requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+function track(el,pts,T){const fr=pts.map(([t,p,e])=>Object.assign({offset:Math.min(1,t/T),easing:e||'linear'},p));
+  if(fr[0].offset>0)fr.unshift(Object.assign({},fr[0],{offset:0,easing:'linear'}));if(fr[fr.length-1].offset<1)fr.push(Object.assign({},fr[fr.length-1],{offset:1,easing:'linear'}));
+  anims.push(el.animate(fr,{duration:T,fill:'both'}))}
+const P=(x,y)=>({transform:'translate('+x+'px,'+y+'px)'});
+let went=false;const go=()=>{if(went)return;went=true;try{if(window.__mqIntroGo)window.__mqIntroGo();else window.__mqIntroHold=false}catch(e){}};
+function end(){if(gone)return;gone=true;clearTimeout(failT);clearTimeout(offT);go();anims.forEach(a=>{try{a.cancel()}catch(e){}});
+  document.documentElement.classList.remove('mq-hidewm');removeEventListener('resize',place);root.remove();const c=g('mq-in-css');if(c)c.remove()}
+function fade(ms){if(gone||phase==='out')return;phase='out';root.style.transition='opacity '+ms+'ms';root.style.opacity='0';root.style.pointerEvents='none';setTimeout(end,ms+40)}
+function emergeFrom(){const wr=wm.getBoundingClientRect(),k=wr.width/(wm.offsetWidth||1)||1,sv=wm.querySelector('.mqi-oo svg').getBoundingClientRect();
+  const at=(x,y)=>[(x-wr.left)/k,(y-wr.top)/k],eL=at(sv.left+sv.width*10/41.3,sv.top+sv.height/2),eR=at(sv.left+sv.width*31.3/41.3,sv.top+sv.height/2),m=new Map();
+  const c=b=>{const r=b.getBoundingClientRect();return at(r.left+r.width/2,r.top+r.height/2)};
+  Lb.forEach(b=>{const q=c(b);m.set(b,[eL[0]-q[0],eL[1]-q[1]])});Rb.forEach(b=>{const q=c(b);m.set(b,[eR[0]-q[0],eR[1]-q[1]])});return m}
+function emerge(b,t,T,d,O){const o=O.get(b),k0={transform:'translate('+o[0].toFixed(1)+'px,'+o[1].toFixed(1)+'px) scale(.45)'};
+  track(b,[[0,k0],[t,k0,'cubic-bezier(.3,1.18,.5,1)'],[t+d,{transform:'none'}]],T);track(b,[[0,{opacity:0}],[t,{opacity:0}],[t+1,{opacity:1}]],T)}
+function reveal(){
+  if(gone||phase==='out')return;place();phase='B';root.classList.remove('idle');blink=null;setLid(0);clearTimeout(offT);off.classList.remove('on');
+  let first=true;try{first=localStorage.getItem('mq:intro')!=='1'}catch(e){}
+  const w=wm.offsetWidth,O=emergeFrom();
+  ul.setAttribute('viewBox','0 0 '+w+' 13');ulp.setAttribute('d','M'+(w*.03).toFixed(1)+' 8C'+(w*.3).toFixed(1)+' 3 '+(w*.62).toFixed(1)+' 2 '+(w*.97).toFixed(1)+' 6');
+  try{ULEN=Math.ceil(ulp.getTotalLength())+2}catch(e){}ulp.style.strokeDasharray=ULEN;
+  // cel lotu: znak w nagłówku Startu (na innych ekranach znak po prostu gaśnie)
+  let tr=null;const tg=document.querySelector('#view .hero-in .wm');if(tg){const r=tg.getBoundingClientRect();if(r.width>0&&r.bottom>0&&r.top<innerHeight)tr=r}
+  document.documentElement.classList.add('mq-hidewm');
+  const END=tr?'translate('+(tr.left+tr.width/2-innerWidth/2).toFixed(1)+'px,'+(tr.top+tr.height/2-innerHeight/2).toFixed(1)+'px) scale('+(tr.width/w).toFixed(4)+')':'scale(.92)';
+  const S=first?{T:2000,fm:[120,760],ein:[1000,1200],L:[[Lb[0],120],[Lb[1],170],[Lb[2],220],[Rb[2],280],[Rb[1],330],[Rb[0],380]],d:620,fly:[1280,1860],bg:[1340,1720],go:1300}
+                 :{T:1200,fm:[40,440],ein:[460,600],L:[[Lb[0],30],[Lb[1],50],[Lb[2],70],[Rb[2],40],[Rb[1],60],[Rb[0],80]],d:420,fly:[540,1080],bg:[580,880],go:560};
+  const T=S.T;lid=[[0,0]];
+  track(Fm,[[0,{transform:CENTER}],[S.fm[0],{transform:CENTER},IO2],[S.fm[1],{transform:'none'}]],T);
+  ein.forEach(c=>track(c,[[0,{opacity:1}],[S.ein[0],{opacity:1},IO],[S.ein[1],{opacity:0}]],T));
+  S.L.forEach(([b,t])=>emerge(b,t,T,S.d,O));
+  if(first){pu.forEach(el=>track(el,[[0,P(0,0)],[60,P(0,0),IO],[120,P(-1.8,.2)],[240,P(-1.8,.2),IO],[310,P(1.8,.2)],[460,P(1.8,.2),IO],[580,P(0,.9)],[1290,P(0,.9),IO],[1410,P(0,-1.4)],[1760,P(0,-1.4),IO],[1860,P(0,0)]],T));
+    track(ul,[[0,{opacity:1}],[1280,{opacity:1},IO],[1400,{opacity:0}]],T);track(ulp,[[0,{strokeDashoffset:ULEN}],[780,{strokeDashoffset:ULEN},IO2],[1100,{strokeDashoffset:0}]],T)}
+  else pu.forEach(el=>track(el,[[0,P(0,0)],[520,P(0,0),IO],[640,P(0,-1.4)],[940,P(0,-1.4),IO],[1060,P(0,0)]],T));
+  track(W,[[0,{transform:'none'}],[S.fly[0],{transform:'none'},FLY],[S.fly[1],{transform:END}]],T);
+  if(!tr)track(W,[[0,{opacity:1}],[S.bg[0],{opacity:1},IO],[S.bg[1],{opacity:0}]],T);
+  track(bg,[[0,{opacity:1}],[S.bg[0],{opacity:1},IO],[S.bg[1],{opacity:0}]],T);
+  // Start rusza ze swoją kaskadą, gdy kurtyna zaczyna znikać; znak ląduje dokładnie na znaku w nagłówku i oddaje mu miejsce
+  const tGo=setTimeout(go,S.go),land=()=>{clearTimeout(tGo);go();document.documentElement.classList.remove('mq-hidewm');try{localStorage.setItem('mq:intro','1')}catch(e){}
+    if(tr){try{W.animate([{opacity:1},{opacity:0}],{duration:120,fill:'forwards'})}catch(e){}setTimeout(end,140)}else end()};
+  const tLand=setTimeout(land,Math.max(S.fly[1],S.bg[1]));
+  failT=setTimeout(end,T+2500);
+  root.addEventListener('click',()=>{if(phase!=='B')return;phase='skip';clearTimeout(tLand);anims.forEach(a=>{try{a.finish()}catch(e){}});land()},{once:true});
+}
+window.__mqIntro={
+  on:()=>!gone&&phase!=='out',
+  ready(){if(gone||phase==='out'){go();return}if(RM){go();fade(320);return}
+    setTimeout(()=>{try{reveal()}catch(e){try{console.warn('intro',e)}catch(x){}go();fade(250)}},Math.max(0,500-(performance.now()-t0)))},
+  offline(on){waitNet=!!on;clearTimeout(offT);if(on)offT=setTimeout(()=>off.classList.add('on'),3000);else off.classList.remove('on')},
+  hide(){go();fade(260)}
+};
+})();
+</script>
 <div id="mq-lock"><div class="lk"><div class="lk-spin" aria-label="Wczytuję"></div></div></div>
 <script>window.__fbP=new Promise(function(r){window.__fbR=r});window.__fbL=function(){if(window.__fbS)return;window.__fbS=1;var s=document.createElement("script");s.src="fb.js";s.async=true;s.onload=function(){window.__fbR(1)};s.onerror=function(){window.__fbR(0)};document.head.appendChild(s)}</script>
 <script>
 (function(){
-const VER='4f32c67be2c9';
+const VER='e6213167846b';
 const $=s=>document.querySelector(s);
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -119,9 +244,11 @@ async function openPayload(k){
 function launch(P){
   // ekran ładowania przykrywa wszystko, dopóki skrypt apki się nie wykona: bez mignięcia pustej skorupy
   const L=$('#mq-lock');if(L)L.style.cssText='position:fixed;inset:0;z-index:2147483000';
+  // intro na wierzchu: Start wstrzymuje swoją kaskadę, aż oczy odsłonią ekran
+  window.__mqIntroHold=!!(window.__mqIntro&&window.__mqIntro.on());
   const st=document.createElement('style');st.textContent=P.css;document.head.appendChild(st);
   document.body.insertAdjacentHTML('afterbegin',P.body);
-  const done=()=>{if(L)L.remove();const x=document.getElementById('mq-ls');if(x)x.remove()};
+  const done=()=>{if(L)L.remove();const x=document.getElementById('mq-ls');if(x)x.remove();try{if(window.__mqIntro)window.__mqIntro.ready();else if(window.__mqIntroGo)window.__mqIntroGo()}catch(e){}};
   // skrypt apki z adresu blob: Chrome parsuje go w tle zamiast na głównym wątku (ok. 2,3 MB kodu i danych)
   let u=null;try{u=URL.createObjectURL(new Blob([P.js],{type:'text/javascript'}))}catch(e){}
   const s=document.createElement('script');
@@ -219,19 +346,26 @@ function showCodes(codes){
   $('#lk-open').addEventListener('click',async()=>{const b=$('#lk-open');b.disabled=true;b.textContent='Otwieram…';try{launch(await openPayload(ls('mq:k')))}catch(e){b.disabled=false;b.textContent='Otwórz apkę'}});
 }
 
+const hideIntro=()=>{try{if(window.__mqIntro)window.__mqIntro.hide()}catch(e){}};
+// bez internetu przy wczytaniu: same oczy na środku i „Czekam na internet...”; apka rusza sama, gdy sieć wróci
+function waitNet(k){const I=window.__mqIntro;if(!I||!I.on())return false;I.offline(true);let busy=false,iv=0;
+  const stop=()=>{clearInterval(iv);removeEventListener('online',tryOpen)};
+  const tryOpen=async()=>{if(busy)return;busy=true;try{const P=await openPayload(k);stop();I.offline(false);launch(P)}
+    catch(e){if(!e.net){stop();I.offline(false);ls('mq:k',null);hideIntro();if(window.__fbL)window.__fbL();showLock()}}finally{busy=false}};
+  iv=setInterval(tryOpen,5000);addEventListener('online',tryOpen);return true}
 async function start(){
   const h=location.hash;
-  if(h.startsWith('#setup=')){const k=decodeURIComponent(h.slice(7));if(ls('mq:k')===k&&ls('mq:admin')==='1'){history.replaceState(null,'',location.pathname+location.search)}else{showSetup(k);return}}
+  if(h.startsWith('#setup=')){const k=decodeURIComponent(h.slice(7));if(ls('mq:k')===k&&ls('mq:admin')==='1'){history.replaceState(null,'',location.pathname+location.search)}else{hideIntro();showSetup(k);return}}
   const k=ls('mq:k');
   if(k){warmFonts();
     try{launch(await openPayload(k));return}
     catch(e){
-      if(e.net){screen(`${logo}<h1>matoorqa</h1><p class="sub">Brak internetu, a apka nie jest jeszcze zapisana na tym urządzeniu.</p><button class="lk-btn" onclick="location.reload()">Spróbuj jeszcze raz</button>`);return}
+      if(e.net){if(waitNet(k))return;screen(`${logo}<h1>matoorqa</h1><p class="sub">Brak internetu, a apka nie jest jeszcze zapisana na tym urządzeniu.</p><button class="lk-btn" onclick="location.reload()">Spróbuj jeszcze raz</button>`);return}
       ls('mq:k',null);
     }
   }
   if(window.__fbL)window.__fbL();
-  showLock();
+  hideIntro();showLock();
 }
 start();
 })();
