@@ -107,6 +107,15 @@ export function teamOf(p, soc) {
 export function events(p, soc, st, my, ctx) {
   const { day, h, H, now, S } = ctx, F = ctx.F || 2, out = [], me = soc[p] || null, wk = weekIdx(day);
   const xw = x => x && x.wk === wk ? (+x.xw || 0) : 0;
+  // wspólna passa na dziś (jak w apce): zamrożenia łatają opuszczone dni; null = zgasła, wygasła albo nie ma zapisu
+  const wsNorm = r => {
+    if (!Array.isArray(r)) return null; let s = Math.max(0, +r[0] || 0), d = +r[1], f = Math.max(0, Math.min(2, +r[3] || 0)); const o = +r[2] || 0;
+    if (!(d >= -1)) d = -1;
+    if (s > 0 && d < day - 1) { const m = day - 1 - d; if (m > f) return null; f -= m; d = day - 1; }
+    if (s === 0 && day - o > 7) return null;
+    return [s, d, o, f];
+  };
+  const wsInv = r => Array.isArray(r) && +r[0] === 0 && +r[1] === -1 && day - (+r[2] || 0) <= 3;
   // 1. wyzwania na pojedynek
   let top = 0, hit = null;
   for (const k in soc) {
@@ -144,9 +153,27 @@ export function events(p, soc, st, my, ctx) {
       else if (!me.pr && x.tm && x.tm.n && arr(x.tm.inv).includes(p) && me.tj !== k && !(me.tx || {})[k] && !seen['t' + k]) ev = { t: `Zaproszenie do zespołu „${x.tm.n}”`, b: `Od @${x.h}${x.tm.sc ? ' · ' + x.tm.sc : ''}. Dołącz w apce.`, u: '#znajomi', g: 'soc', set: { sq: mark('t' + k) } };
       else if (me.tm && me.tm.n && x.tq === p && !arr(me.tm.m).includes(k) && !(me.tm.rj || {})[k] && !seen['j' + k]) ev = { t: `@${x.h} chce dołączyć do zespołu`, b: `${me.tm.n}: przyjmij albo odrzuć w apce.`, u: '#znajomi', g: 'soc', set: { sq: mark('j' + k) } };
       else if (arr(me.rq).includes(k) && arr(x.fr).includes(p) && !seen['a' + k]) ev = { t: `@${x.h} przyjmuje zaproszenie`, b: 'Jesteście znajomymi. Sprawdź, kto prowadzi w lidze.', u: '#znajomi', g: 'soc', set: { sq: mark('a' + k) } };
+      // wspólna passa: druga osoba ma mnie w ws, ja jej jeszcze nie (klucz z dniem zaproszenia, żeby ponowne zaproszenie też przyszło)
+      else if (x.ws && wsInv(x.ws[p]) && arr(me.fr).includes(k) && !(me.ws && wsNorm(me.ws[k])) && !seen['w' + k + '_' + (+x.ws[p][2] || 0)]) ev = { t: `@${x.h} chce mieć z tobą wspólną passę`, b: 'Ogień rośnie tylko w dni, kiedy oboje zrobicie cel. Przyjmij w apce.', u: '#znajomi', g: 'soc', set: { sq: mark('w' + k + '_' + (+x.ws[p][2] || 0)) } };
     }
     if (ev) out.push(ev);
   }
+  // 2d. wspólna passa: para ma ws[k] = [s, d, o, f, z] (f = zamrożenia, łatają opuszczone dni); liczy się żywy, nowszy zapis
+  const keepDay = (o, k) => { const n = {}; for (const i in (o || {})) if (+o[i] >= day - 1) n[i] = +o[i]; n[k] = day; return n; };
+  const WS = [];
+  if (me && me.ws) for (const k in me.ws) {
+    const x = soc[k], a = wsNorm(me.ws[k]), b = x && x.ws ? wsNorm(x.ws[p]) : null;
+    if (!x || !x.h || !a || !arr(me.fr).includes(k)) continue;
+    const lit = r => r && +r[0] > 0 && +r[1] >= 0;
+    const best = lit(a) && lit(b) ? ((+b[1] > +a[1] || (+b[1] === +a[1] && +b[0] > +a[0])) ? b : a) : lit(b) ? b : a;
+    if (!lit(best)) continue;
+    WS.push({ k, h: x.h, v: +best[0] || 0, d: +best[1], mine: +a[1], fOk: isDone(today(x, day)) });
+  }
+  // oboje mają dziś cel, a dzień dopisała druga strona (ja zrobiłem cel pierwszy i apki nie mam otwartej)
+  const wsGood = WS.filter(w => w.d === day && w.mine !== day && (st.wsb || {})[w.k] !== day).sort((a, b) => b.v - a.v)[0];
+  if (wsGood) out.push({ t: `Wspólna passa z @${wsGood.h}: ${dni(wsGood.v)}`, b: `@${wsGood.h} też ma dziś cel. Ogień rośnie.`, u: '#znajomi', g: 'soc', set: { wsb: keepDay(st.wsb, wsGood.k) } });
+  // druga osoba ma już dziś cel, ja nie, passa żyje: „teraz ty” (raz dziennie; o wybranej godzinie zastępuje zwykłe przypomnienie)
+  const wsTurn = my && !isDone(my) ? WS.filter(w => w.v >= 1 && w.d < day && w.fOk && (st.wsa || {})[w.k] !== day).sort((a, b) => b.v - a.v)[0] : null;
   // 2c. admin: nowe zdjęcia profilowe do sprawdzenia
   if (me && ctx.adm && ctx.adm === p) {
     const pend = Object.keys(soc).filter(k => k !== p && soc[k].av && soc[k].avh && (me.apv || {})[k] !== soc[k].avh && (me.rjv || {})[k] !== soc[k].avh);
@@ -219,6 +246,7 @@ export function events(p, soc, st, my, ctx) {
     if (done) st.rd = day;
     else if (idle >= 6 && st.pa !== my.last) rem({ t: 'Te przypomnienia chyba nie działają', b: 'Od teraz piszę co trzy dni. Apka czeka, wracaj kiedy chcesz.', g: 'seria' }, { rd: day, rt: now, pa: my.last });
     else if (idle >= 6 && idle % 3) st.rd = day;
+    else if (wsTurn) rem({ t: `@${wsTurn.h} ma już dzisiejszy cel`, b: `Wspólna passa ${dni(wsTurn.v)} czeka na ciebie. Jedna lekcja to ok. 5 minut.`, g: 'seria' }, { rd: day, rt: now, wsa: keepDay(st.wsa, wsTurn.k) });
     else rem({ ...pick(my.st > 0 ? [
       { t: `Seria ${dni(my.st)} czeka na dziś`, b: `Do celu brakuje ${gap} XP. Jedna lekcja to ok. 5 minut.` },
       { t: `Scrollowanie poczeka. Seria ${dni(my.st)} nie`, b: `Do celu ${gap} XP. 5 minut i wracasz do filmików.` },
@@ -290,6 +318,12 @@ export function events(p, soc, st, my, ctx) {
       { t: `Seria ${dni(my.st)} zaraz przepadnie`, b: `Zostały ${24 - h} h. 5 minut przed snem i jest uratowana.` },
       { t: `Seria ${dni(my.st)}: zostały ${24 - h} h`, b: 'Jedna lekcja przed snem i seria leci dalej.' },
     ]), g: 'seria' }, { rl: day });
+  }
+  // wspólna passa po wybranej godzinie: przypomnienie z tego przebiegu dostaje jej treść (mocniejsza niż zwykła), a bez przypomnienia idzie osobno
+  if (wsTurn && h >= H && (st.wsa || {})[wsTurn.k] !== day && !(R && R.set && R.set.wsa)) {
+    const W = { t: `@${wsTurn.h} ma już dzisiejszy cel`, b: `Wspólna passa ${dni(wsTurn.v)} czeka na ciebie. Jedna lekcja i ogień rośnie.`, u: '#start', g: 'seria' };
+    if (R) R = { ...R, ...W, set: { ...R.set, wsa: keepDay(st.wsa, wsTurn.k) } };
+    else out.push({ ...W, set: { wsa: keepDay(st.wsa, wsTurn.k) } });
   }
   if (R) out.unshift(R);
   return out;
