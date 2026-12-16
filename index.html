@@ -238,15 +238,30 @@ async function openPayload(k){
   catch(e){const x=new Error('net');x.net=true;throw x}
   const key=await crypto.subtle.importKey('raw',b64d(k),'AES-GCM',false,['decrypt']);
   const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));
-  const txt=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const txt=await unz(pt);
   return JSON.parse(txt);
 }
+// Safari < 16.4 (np. iPhone 6s na iOS 15) nie ma DecompressionStream: wtedy dociągam 4 KB rozpakowywacza (gz.js, fflate)
+async function unz(pt){
+  if(typeof DecompressionStream!=='undefined')return await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  if(!window.mqGunzip)await new Promise((ok,no)=>{const s=document.createElement('script');s.src='gz.js?v='+VER;s.onload=ok;s.onerror=()=>{const x=new Error('net');x.net=true;no(x)};document.head.appendChild(s)});
+  return new TextDecoder().decode(window.mqGunzip(new Uint8Array(pt)));
+}
+// stare iPhone'y (Safari < 16.2): color-mix() -> przeważający składnik (var() zostaje, motywy działają)
+const CM_OK=(()=>{try{return CSS.supports('color','color-mix(in srgb, red 50%, blue)')}catch(e){return true}})();
+function cmOld(css){if(CM_OK||!css||css.indexOf('color-mix(')<0)return css;
+  const re=/color-mix\(\s*in\s+[a-z-]+(?:\s+(?:shorter|longer|increasing|decreasing)\s+hue)?\s*,\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+?)\s*(\d+(?:\.\d+)?%)?\s*,\s*((?:[^,()]|\((?:[^()]|\([^()]*\))*\))+?)\s*(\d+(?:\.\d+)?%)?\s*\)/g;
+  const T=x=>x==='transparent',G=q=>'rgba(127,127,127,'+(q/100).toFixed(2)+')';
+  let prev;do{prev=css;css=css.replace(re,(m,a,pa,b,pb)=>{const p=pa?parseFloat(pa):pb?100-parseFloat(pb):50;a=a.trim();b=b.trim();
+    // mieszanie z przezroczystym: mała domieszka = szary z tą samą przezroczystością (paski, tła odznak nie znikają)
+    if(T(b)&&!T(a))return p>=50?a:G(p);if(T(a)&&!T(b))return p<=50?b:G(100-p);return p>=50?a:b})}while(css!==prev&&css.indexOf('color-mix(')>=0);
+  return css}
 function launch(P){
   // ekran ładowania przykrywa wszystko, dopóki skrypt apki się nie wykona: bez mignięcia pustej skorupy
   const L=$('#mq-lock');if(L)L.style.cssText='position:fixed;inset:0;z-index:2147483000';
   // intro na wierzchu: Start wstrzymuje swoją kaskadę, aż oczy odsłonią ekran
   window.__mqIntroHold=!!(window.__mqIntro&&window.__mqIntro.on());
-  const st=document.createElement('style');st.textContent=P.css;document.head.appendChild(st);
+  const st=document.createElement('style');st.textContent=cmOld(P.css);document.head.appendChild(st);
   document.body.insertAdjacentHTML('afterbegin',P.body);
   const done=()=>{if(L)L.remove();const x=document.getElementById('mq-ls');if(x)x.remove();try{if(window.__mqIntro)window.__mqIntro.ready();else if(window.__mqIntroGo)window.__mqIntroGo()}catch(e){}};
   // skrypt apki z adresu blob: Chrome parsuje go w tle zamiast na głównym wątku (ok. 2,3 MB kodu i danych)
