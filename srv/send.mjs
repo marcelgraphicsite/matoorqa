@@ -72,9 +72,11 @@ function fromState(S, day) {
   const g = goalOn(S, day, day), fz = Array.isArray(S.fz) ? S.fz : [], sep = !(S.set && (S.set.gsep === false || S.set.gsep === 0));
   const grs = grsOf(S);
   const grsOn = d => { const r = S.dgg && S.dgg[d]; return d !== day && typeof r === 'string' && r ? r.split(' ') : grs; };
-  const dayOk = d => { const x = gx(S, d), gd = goalOn(S, d, day), gs = grsOn(d); if (!sep || !x || !gs.length) return totOn(S, d) >= gd; return gs.every(k => (+x[k] || 0) >= gd); };
+  // od 23.12.2026 dzień zalicza jedna skończona lekcja albo oddany arkusz (S.dl, S.ds) albo 60 XP z czegokolwiek; stary warunek (każdy przedmiot dobija do celu) dalej liczy dzień. To samo liczy apka (app/dzien.js)
+  const dayOk = d => (S.dl || {})[d] > 0 || ((S.ds || {})[d] || 0) > 0 || totOn(S, d) >= 60 || dayAll(d);
+  const dayAll = d => { const x = gx(S, d), gd = goalOn(S, d, day), gs = grsOn(d); if (!sep || !x || !gs.length) return totOn(S, d) >= gd; return gs.every(k => (+x[k] || 0) >= gd); };
   const met = d => fz.includes(d) || dayOk(d);
-  const x0 = gx(S, day), lf = sep && x0 && grs.length ? grs.reduce((p, k) => p + Math.max(0, g - (+x0[k] || 0)), 0) : Math.max(0, g - totOn(S, day));
+  const lf = dayOk(day) ? 0 : Math.max(1, 60 - totOn(S, day));
   let st = 0, d = met(day) ? day : day - 1;
   while (met(d) && st < 3650) { if (!fz.includes(d)) st++; d--; }
   const act = Object.keys(S.days).filter(k => +S.days[k] > 0).map(Number);
