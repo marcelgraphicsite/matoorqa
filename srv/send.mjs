@@ -1,20 +1,20 @@
 // matoorqa: powiadomienia push. Odpala go GitHub Actions co 30 minut (plik .github/workflows/push.yml).
 // Czyta bazę kontem serwisowym z sekretu FIREBASE_SA. Logi na GitHubie są publiczne, więc wypisuje tylko liczby.
+// Teksty i emotki: teksty.mjs (ten sam folder). Tu jest tylko to, kiedy i do kogo. Od 24.12.2026 każde powiadomienie ma emotkę (i),
+// a przypomnienia przycisk „Przypomnij później” (p) i treść dla kogoś, kto go stuknął (l). Obsługuje to sw.js.
 import admin from 'firebase-admin';
 import webpush from 'web-push';
 import { pathToFileURL } from 'node:url';
+import { wybierz, doMatury, rekord, swieto, twarde, plf, dni, hsh } from './teksty.mjs';
 
 const SUBJECT = 'https://marcelgraphicsite.github.io/matoorqa/';
 const DAY = 864e5;
 const MATURA = Date.UTC(2027, 4, 4) / DAY;
-const hsh = t => { let x = 0; for (const c of String(t)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
 const QUIET_FROM = 22, QUIET_TO = 8, PER_RUN = 2, PER_DAY = 9, NZ_DAY = 4;
 // cel ekipy: z każdym tygodniem ligi +500 XP (tydzień 1 zaczyna się 2 listopada 2026), tak samo jak w apce
 const TEAM_W0 = 2966, TEAM_STEP = 500;
 
-const plf = (n, a, b, c) => { n = Math.abs(n); if (n === 1) return a; const d = n % 10, h = n % 100; return d >= 2 && d <= 4 && !(h >= 12 && h <= 14) ? b : c; };
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-const dni = n => `${n} ${plf(n, 'dzień', 'dni', 'dni')}`;
 const fmtN = n => String(Math.round(+n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 const sec = ms => (Math.max(0, +ms || 0) / 1000).toFixed(1).replace('.', ',') + ' s';
 const isDone = m => m.ok != null ? m.ok : m.td >= m.g;
@@ -60,6 +60,8 @@ function dues(S, day) {
   return { fc, mi, rv };
 }
 const mins = (n, s) => Math.max(2, Math.round(n * s / 60));
+// dzień szkolny: 1 = na pewno, 0 = na pewno wolne, null = nie wiem (ferie, każde województwo ma inne)
+export function szkola(day) { const d = new Date(day * DAY), k = (d.getUTCMonth() + 1) * 100 + d.getUTCDate(), w = (day + 3) % 7; if (w > 4 || k >= 1223 || k === 101 || k === 106 || (k >= 325 && k <= 330) || (k >= 501 && k <= 503) || (k >= 625 && k <= 831)) return 0; return k >= 118 && k <= 228 ? null : 1; }
 const lst = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' i ' + a[a.length - 1];
 
 // stan dnia z dokumentu social (albo z pełnego stanu, gdy ktoś nie ma nicku)
@@ -107,7 +109,9 @@ export function teamOf(p, soc) {
 }
 
 export function events(p, soc, st, my, ctx) {
-  const { day, h, H, now, S } = ctx, F = ctx.F || 2, out = [], me = soc[p] || null, wk = weekIdx(day);
+  const { day, h, H, now, S } = ctx, F = ctx.F || 2, out = [], me = soc[p] || null, wk = weekIdx(day), zr = p + day;
+  // odzywka z banku razem z emotką; id zapisuje main() dopiero po udanej wysyłce, żeby się nie powtarzały
+  const od = (n, c, o) => ({ ...wybierz(n, c || {}, st, zr), ...o });
   const xw = x => x && x.wk === wk ? (+x.xw || 0) : 0;
   // wspólna passa na dziś (jak w apce): zamrożenia łatają opuszczone dni; null = zgasła, wygasła albo nie ma zapisu
   const wsNorm = r => {
@@ -130,7 +134,7 @@ export function events(p, soc, st, my, ctx) {
       if (+d.at > top) { top = +d.at; hit = { h: soc[k].h, d }; }
     }
   }
-  if (hit) out.push({ t: `Wyzwanie od @${hit.h}`, b: `${hit.d.n || 8} zadań na czas. Do pobicia: ${+hit.d.sc || 0}/${hit.d.n || 8}.`, u: '#znajomi', g: 'duel', set: { du: top } });
+  if (hit) { const n = hit.d.n || 8; out.push(od('wyzwanie', { x: hit.h, n, ile: `${n} ${plf(n, 'zadanie', 'zadania', 'zadań')}`, sc: +hit.d.sc || 0 }, { u: '#znajomi', g: 'duel', set: { du: top } })); }
   // 2. szturchnięcia i piątki
   top = 0; hit = null;
   for (const k in soc) {
@@ -140,9 +144,7 @@ export function events(p, soc, st, my, ctx) {
   }
   if (hit && (!st.nzc || st.nzc.d !== day)) st.nzc = { d: day, n: 0 };
   if (hit && st.nzc.n >= NZ_DAY) { st.nz = top; hit = null; }
-  if (hit) out.push(hit.typ === 'h'
-      ? { t: `Piątka od @${hit.h}`, b: 'Za dzisiejszy cel. Tak trzymaj.', u: '#start', g: 'soc', set: { nz: top, nzc: { d: day, n: st.nzc.n + 1 } } }
-      : { t: `@${hit.h} cię szturcha`, b: my && !isDone(my) ? `Do celu brakuje ${fmtN(left(my))} XP. Jedna lekcja i po sprawie.` : 'Ekipa się uczy. Wpadnij na jedną lekcję.', u: '#start', g: 'soc', set: { nz: top, nzc: { d: day, n: st.nzc.n + 1 } } });
+  if (hit) out.push(od(hit.typ === 'h' ? 'piatka' : 'szturch', { x: hit.h, ok: !!my && isDone(my), wcz: local(top, ctx.tz).day < day }, { u: '#start', g: 'soc', set: { nz: top, nzc: { d: day, n: st.nzc.n + 1 } } }));
   // 2b. zaproszenia: do znajomych, do zespołu, prośby o dołączenie, przyjęte zaproszenia (każde raz)
   if (me) {
     const seen = st.sq || {}; let ev = null;
@@ -151,12 +153,12 @@ export function events(p, soc, st, my, ctx) {
       if (ev) break; if (k === p) continue; const x = soc[k];
       // konto prywatne: tylko zaproszenie od właściciela apki, bez zespołów
       if (me.pr && k !== ctx.adm) continue;
-      if (arr(x.rq).includes(p) && !arr(me.fr).includes(k) && !(me.rx || {})[k] && !seen['f' + k]) ev = { t: `@${x.h} chce dodać cię do znajomych`, b: 'Przyjmij w apce, a zobaczycie się w lidze.', u: '#znajomi', g: 'soc', set: { sq: mark('f' + k) } };
-      else if (!me.pr && x.tm && x.tm.n && arr(x.tm.inv).includes(p) && me.tj !== k && !(me.tx || {})[k] && !seen['t' + k]) ev = { t: `Zaproszenie do zespołu „${x.tm.n}”`, b: `Od @${x.h}${x.tm.sc ? ' · ' + x.tm.sc : ''}. Dołącz w apce.`, u: '#znajomi', g: 'soc', set: { sq: mark('t' + k) } };
-      else if (me.tm && me.tm.n && x.tq === p && !arr(me.tm.m).includes(k) && !(me.tm.rj || {})[k] && !seen['j' + k]) ev = { t: `@${x.h} chce dołączyć do zespołu`, b: `${me.tm.n}: przyjmij albo odrzuć w apce.`, u: '#znajomi', g: 'soc', set: { sq: mark('j' + k) } };
-      else if (arr(me.rq).includes(k) && arr(x.fr).includes(p) && !seen['a' + k]) ev = { t: `@${x.h} przyjmuje zaproszenie`, b: 'Jesteście znajomymi. Sprawdź, kto prowadzi w lidze.', u: '#znajomi', g: 'soc', set: { sq: mark('a' + k) } };
+      if (arr(x.rq).includes(p) && !arr(me.fr).includes(k) && !(me.rx || {})[k] && !seen['f' + k]) ev = od('znajomy', { x: x.h }, { u: '#znajomi', g: 'soc', set: { sq: mark('f' + k) } });
+      else if (!me.pr && x.tm && x.tm.n && arr(x.tm.inv).includes(p) && me.tj !== k && !(me.tx || {})[k] && !seen['t' + k]) ev = od('zespol', { x: x.h, zn: x.tm.n }, { u: '#znajomi', g: 'soc', set: { sq: mark('t' + k) } });
+      else if (me.tm && me.tm.n && x.tq === p && !arr(me.tm.m).includes(k) && !(me.tm.rj || {})[k] && !seen['j' + k]) ev = od('dolacza', { x: x.h, zn: me.tm.n }, { u: '#znajomi', g: 'soc', set: { sq: mark('j' + k) } });
+      else if (arr(me.rq).includes(k) && arr(x.fr).includes(p) && !seen['a' + k]) ev = od('przyjal', { x: x.h }, { u: '#znajomi', g: 'soc', set: { sq: mark('a' + k) } });
       // wspólna passa: druga osoba ma mnie w ws, ja jej jeszcze nie (klucz z dniem zaproszenia, żeby ponowne zaproszenie też przyszło)
-      else if (x.ws && wsInv(x.ws[p]) && arr(me.fr).includes(k) && !(me.ws && wsNorm(me.ws[k])) && !seen['w' + k + '_' + (+x.ws[p][2] || 0)]) ev = { t: `@${x.h} chce mieć z tobą wspólną passę`, b: 'Ogień rośnie tylko w dni, kiedy oboje zrobicie cel. Przyjmij w apce.', u: '#znajomi', g: 'soc', set: { sq: mark('w' + k + '_' + (+x.ws[p][2] || 0)) } };
+      else if (x.ws && wsInv(x.ws[p]) && arr(me.fr).includes(k) && !(me.ws && wsNorm(me.ws[k])) && !seen['w' + k + '_' + (+x.ws[p][2] || 0)]) ev = od('passa_zapr', { x: x.h }, { u: '#znajomi', g: 'soc', set: { sq: mark('w' + k + '_' + (+x.ws[p][2] || 0)) } });
     }
     if (ev) out.push(ev);
   }
@@ -173,14 +175,14 @@ export function events(p, soc, st, my, ctx) {
   }
   // oboje mają dziś cel, a dzień dopisała druga strona (ja zrobiłem cel pierwszy i apki nie mam otwartej)
   const wsGood = WS.filter(w => w.d === day && w.mine !== day && (st.wsb || {})[w.k] !== day).sort((a, b) => b.v - a.v)[0];
-  if (wsGood) out.push({ t: `Wspólna passa z @${wsGood.h}: ${dni(wsGood.v)}`, b: `@${wsGood.h} też ma dziś cel. Ogień rośnie.`, u: '#znajomi', g: 'soc', set: { wsb: keepDay(st.wsb, wsGood.k) } });
+  if (wsGood) out.push(od('passa_ok', { x: wsGood.h, v: dni(wsGood.v) }, { u: '#znajomi', g: 'soc', set: { wsb: keepDay(st.wsb, wsGood.k) } }));
   // druga osoba ma już dziś cel, ja nie, passa żyje: „teraz ty” (raz dziennie; o wybranej godzinie zastępuje zwykłe przypomnienie)
   const wsTurn = my && !isDone(my) ? WS.filter(w => w.v >= 1 && w.d < day && w.fOk && (st.wsa || {})[w.k] !== day).sort((a, b) => b.v - a.v)[0] : null;
   // 2c. admin: nowe zdjęcia profilowe do sprawdzenia
   if (me && ctx.adm && ctx.adm === p) {
     const pend = Object.keys(soc).filter(k => k !== p && soc[k].av && soc[k].avh && (me.apv || {})[k] !== soc[k].avh && (me.rjv || {})[k] !== soc[k].avh);
     const nw = pend.filter(k => !arr(st.avq).includes(soc[k].avh));
-    if (nw.length) out.push({ t: nw.length > 1 ? `${nw.length} zdjęcia do sprawdzenia` : 'Nowe zdjęcie profilowe do sprawdzenia', b: `@${soc[nw[0]].h}${nw.length > 1 ? ' i inni' : ''}. Zaakceptuj albo odrzuć w apce.`, u: '#znajomi', g: 'soc', set: { avq: [...new Set(arr(st.avq).concat(nw.map(k => soc[k].avh)))].slice(-80) } });
+    if (nw.length) out.push(od('zdjecia', { n: nw.length, zdj: plf(nw.length, 'zdjęcie', 'zdjęcia', 'zdjęć'), x: soc[nw[0]].h }, { u: '#znajomi', g: 'soc', set: { avq: [...new Set(arr(st.avq).concat(nw.map(k => soc[k].avh)))].slice(-80) } }));
   }
   // 3. wyniki moich wyzwań
   if (me && me.du) {
@@ -191,7 +193,7 @@ export function events(p, soc, st, my, ctx) {
     }
     if (hit) {
       const w = cmp(+hit.d.sc || 0, +hit.d.ms || 0, +hit.r.sc || 0, +hit.r.ms || 0), n = hit.d.n || 8;
-      out.push({ t: w > 0 ? `Wygrywasz pojedynek z @${hit.h}` : w < 0 ? `@${hit.h} wygrywa pojedynek` : `Remis z @${hit.h}`, b: `Ty ${+hit.d.sc || 0}/${n}, @${hit.h} ${+hit.r.sc || 0}/${n}.${w > 0 ? ' +20 XP czeka w apce.' : w < 0 ? ' Rewanż?' : ''}`, u: '#znajomi', g: 'duel', set: { dr: top } });
+      out.push(od(w > 0 ? 'wygrana' : w < 0 ? 'przegrana' : 'remis', { x: hit.h, n, a: +hit.d.sc || 0, z: +hit.r.sc || 0 }, { u: '#znajomi', g: 'duel', set: { dr: top } }));
     }
   }
   // 4. liga: ktoś mnie wyprzedził
@@ -206,7 +208,7 @@ export function events(p, soc, st, my, ctx) {
       if (!st.lgn || st.lgn.d !== day) st.lgn = { d: day, n: 0 };
       if (nw.length && st.lgn.n < 2) {
         const pos = rows.findIndex(r => r.k === p) + 1, gap = rows[pos - 2].xw - mx + 1;
-        out.push({ t: `@${soc[nw[0]].h} wyprzedza cię w lidze`, b: `Jesteś ${pos}. Do ${pos - 1}. miejsca brakuje ${fmtN(gap)} XP${gap <= 150 ? ', czyli jednej lekcji' : ''}.`, u: '#znajomi', g: 'liga', set: { lgn: { d: day, n: st.lgn.n + 1 } } });
+        out.push(od('wyprzedza', { x: soc[nw[0]].h, poz: pos, g: fmtN(gap), mala: gap <= 150 }, { u: '#znajomi', g: 'liga', set: { lgn: { d: day, n: st.lgn.n + 1 } } }));
       }
     }
     st.lg = { wk, ab: above };
@@ -214,9 +216,9 @@ export function events(p, soc, st, my, ctx) {
     if (F >= 2 && (day + 3) % 7 === 6 && h >= 16 && h <= 20 && st.lk !== wk && rows.some(r => r.xw > 0)) {
       const pos = rows.findIndex(r => r.k === p) + 1;
       if (pos === 1) { const g2 = mx - rows[1].xw, h2 = soc[rows[1].k].h;
-        out.push({ t: 'Prowadzisz w lidze. Finał dziś o północy', b: g2 <= 150 ? `@${h2} traci tylko ${fmtN(g2)} XP. Jedna lekcja i masz spokój.` : `Przewaga ${fmtN(g2)} XP nad @${h2}. Utrzymaj ją do północy.`, u: '#znajomi', g: 'liga', set: { lk: wk } }); }
+        out.push(od('final1', { x: h2, g: fmtN(g2), mala: g2 <= 150, rowno: g2 === 0 }, { u: '#znajomi', g: 'liga', set: { lk: wk } })); }
       else { const g2 = rows[pos - 2].xw - mx + 1;
-        out.push({ t: 'Liga kończy się dziś o północy', b: `Jesteś ${pos}. Do ${pos - 1}. miejsca brakuje ${fmtN(g2)} XP${g2 <= 150 ? ', czyli jednej lekcji' : ''}.`, u: '#znajomi', g: 'liga', set: { lk: wk } }); }
+        out.push(od('final', { poz: pos, wyz: pos - 1, g: fmtN(g2) }, { u: '#znajomi', g: 'liga', set: { lk: wk } })); }
     }
     // 5. cel ekipy zrobiony
     const team = [p, ...fr];
@@ -224,106 +226,79 @@ export function events(p, soc, st, my, ctx) {
       let sum = 0, tg = 0;
       for (const k of team) { sum += xw(soc[k]); tg += Math.max(20, +soc[k].g || 60) * 5; }
       tg += TEAM_STEP * Math.max(0, wk - TEAM_W0);
-      if (sum >= tg) out.push({ t: inTeam ? 'Zespół dowiózł cel tygodnia' : 'Ekipa dowiozła cel tygodnia', b: `${fmtN(sum)} XP razem przy celu ${fmtN(tg)}. W przyszłym tygodniu cel rośnie o ${TEAM_STEP} XP.`, u: '#znajomi', g: 'ekipa', set: { tg: wk } });
+      if (sum >= tg) out.push(od('cel_ekipy', { zes: inTeam, sum: fmtN(sum), o: TEAM_STEP }, { u: '#znajomi', g: 'ekipa', set: { tg: wk } }));
     }
     // 6. pytanie dnia: ktoś z ekipy już odpowiedział
     if (F >= 2 && st.qd !== day && h >= 12 && h < 21 && !(me.qd && +me.qd.d === day)) {
       const best = crew.map(k => soc[k]).filter(x => x && x.qd && +x.qd.d === day && x.qd.ok).sort((a, b) => a.qd.ms - b.qd.ms)[0];
-      if (best) out.push({ t: `Pytanie dnia: @${best.h} w ${sec(best.qd.ms)}`, b: 'To samo pytanie czeka na ciebie. Pobijesz ten czas?', u: '#start', g: 'qd', set: { qd: day } });
+      if (best) out.push(od('pytanie_dnia', { x: best.h, cz: sec(best.qd.ms) }, { u: '#start', g: 'qd', set: { qd: day } }));
     }
   }
   // 7. przypomnienia: rano, w południe, o wybranej godzinie, dogrywka, ostatni dzwonek.
   //    F: 1 = mało (godzina + ostatni dzwonek), 2 = normalnie, 3 = dużo. Najwyżej jedno na przebieg, z odstępami.
-  const pick = arr => { arr = arr.filter(Boolean); return arr[(day + hsh(p)) % arr.length]; };
   if (!st.rn || st.rn.d !== day) st.rn = { d: day, n: 0 };
   const CAP = [0, 0, 5, 6][F], room = st.rn.n < CAP, since = now - (st.lt || 0);
-  const nm = my && my.n ? String(my.n).split(' ')[0] : '', dm = MATURA - day;
-  const idle = my && my.last != null ? day - my.last : 99, done = my ? isDone(my) : true;
-  const P = plan(S, day), gap = my ? fmtN(left(my)) : '';
-  const planTxt = P && P.sep ? `${P.g} XP z każdego z ${P.grs.length} przedmiotów` : `${P ? P.g : my ? my.g : 60} XP`;
+  const nm = my && my.n ? String(my.n).split(' ')[0] : '', dm = MATURA - day, dow = (day + 3) % 7, sw = swieto(day);
+  // ktoś bez ani jednej lekcji: ciszę liczę od dnia, w którym włączył powiadomienia (wcześniej dostawał przypomnienie codziennie bez końca)
+  const byl = !!my && my.last != null; if (my && !byl && !st.n0) st.n0 = day;
+  const idle = !my ? 99 : byl ? day - my.last : day - st.n0 + 1, done = my ? isDone(my) : true;
+  const P = plan(S, day), gap = my ? fmtN(left(my)) : '', frz = !!(S && +S.frz > 0), ile = (n, a, b, z) => `${n} ${plf(n, a, b, z)}`;
+  const c = my ? { st: my.st, s: dni(my.st), g: gap, td: fmtN(my.td), nm, dm, h, H, idle, id: dni(idle), wd: szkola(day), frz, zost: ile(24 - h, 'godzina', 'godziny', 'godzin') } : {};
   let R = null;
   const rem = (o, set) => { const { set: s0, ...rest } = o; R = { ...rest, u: rest.u || '#start', set: { ...(s0 || {}), ...set, lt: now, rn: { d: day, n: st.rn.n + 1 } } }; };
+  const krotko = o => o && { t: o.t, b: o.b, i: o.i };
   // 7a. o wybranej godzinie (zawsze, poza osobami, które olewają apkę)
   if (my && st.rd !== day && h >= H) {
-    if (done) st.rd = day;
-    else if (idle >= 6 && st.pa !== my.last) rem({ t: 'Te przypomnienia chyba nie działają', b: 'Od teraz piszę co trzy dni. Apka czeka, wracaj kiedy chcesz.', g: 'seria' }, { rd: day, rt: now, pa: my.last });
+    // „Przypomnij później” tylko wtedy, gdy dziś na pewno jeszcze napiszę: dogrywka za 2 h albo ostatni dzwonek o 21
+    const poz = (my.st >= 1 && h <= 19) || (F >= 2 && idle <= 3 && h <= 17 && !(sw && sw.raz)) ? { p: 1 } : {};
+    if (done) { if (sw && sw.ok) rem({ i: sw.i, t: twarde(sw.t), b: twarde(sw.ok), g: 'seria' }, { rd: day }); else st.rd = day; }
+    else if (idle >= 6 && st.pa !== (byl ? my.last : 0)) rem(od('odpuszczam', c, { g: 'seria' }), { rd: day, rt: now, pa: byl ? my.last : 0 });
     else if (idle >= 6 && idle % 3) st.rd = day;
-    else if (wsTurn) rem({ t: `@${wsTurn.h} ma już dzisiejszy cel`, b: `Wspólna passa ${dni(wsTurn.v)} czeka na ciebie. Jedna lekcja to ok. 5 minut.`, g: 'seria' }, { rd: day, rt: now, wsa: keepDay(st.wsa, wsTurn.k) });
-    else rem({ ...pick(my.st > 0 ? [
-      { t: `Seria ${dni(my.st)} czeka na dziś`, b: `Do celu brakuje ${gap} XP. Jedna lekcja to ok. 5 minut.` },
-      { t: `Scrollowanie poczeka. Seria ${dni(my.st)} nie`, b: `Do celu ${gap} XP. 5 minut i wracasz do filmików.` },
-      { t: `${nm ? nm + ', s' : 'S'}eria ${dni(my.st)} wisi na włosku`, b: `Brakuje ${gap} XP. Zacznij od jednej lekcji.` },
-      { t: 'Matura nie przewinie się sama', b: `Seria ${dni(my.st)}, do celu ${gap} XP. Odpal jedną lekcję.` },
-      dm > 0 && { t: `Do matury ${dni(dm)}`, b: `Seria ${dni(my.st)} czeka. Do celu ${gap} XP.` },
-    ] : [
-      { t: 'Dzisiejszy cel czeka', b: `Do celu ${gap} XP. Jedna lekcja to ok. 5 minut.` },
-      { t: `${nm ? nm + ', z' : 'Z'}acznij serię dziś`, b: 'Jedna lekcja i masz dzień 1. Reszta przyjdzie sama.' },
-      dm > 0 && { t: `Do matury ${dni(dm)}`, b: 'Każdy dzień się liczy. 5 minut wystarczy na start.' },
-      { t: 'Telefon w ręku? Idealny moment', b: `Jedna lekcja, ok. 5 minut. Do celu ${gap} XP.` },
-    ]), g: 'seria' }, { rd: day, rt: now });
+    else if (wsTurn) rem(od('passa_ty', { x: wsTurn.h, v: dni(wsTurn.v) }, { g: 'seria', ...poz }), { rd: day, rt: now, wsa: keepDay(st.wsa, wsTurn.k) });
+    else if (sw && idle < 6) rem({ i: sw.i, t: twarde(sw.t), b: twarde(sw.b), g: 'seria', ...poz }, { rd: day, rt: now });
+    else rem(od(idle >= 6 ? 'cisza' : my.st > 0 ? 'seria' : byl && idle >= 2 ? 'przerwa' : 'zero', c, { g: 'seria', ...poz }), { rd: day, rt: now });
   }
-  // 7b. rano (8–10): ważne dni przy F = 2, codziennie przy F = 3
-  if (!R && room && F >= 2 && st.ra !== day && h >= 8 && h <= 10 && my && idle <= 3 && !done) {
-    const MS = [200, 150, 120, 100, 90, 75, 60, 50, 45, 40, 35, 30, 25, 21, 14, 10, 7, 6, 5, 4, 3, 2, 1];
-    const SM = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 250, 300, 365];
-    const c = dues(S, day);
+  // 7b. rano (8–10): ważne dni przy F = 2, codziennie przy F = 3; dzień przed maturą i dzień matury zawsze
+  if (!R && room && F >= 2 && st.ra !== day && h >= 8 && h <= 10 && my && (dm === 0 || dm === 1 || (idle <= 3 && !done))) {
+    const fc = dues(S, day).fc, M = doMatury(dm), K = st.ms !== my.st ? rekord(my.st) : null;
     let o = null;
-    if (dm > 0 && MS.includes(dm)) o = { t: `Do matury ${dni(dm)}`, b: dm <= 7 ? 'Ostatnia prosta. Dziś powtórki, nie nowy materiał.' : dm >= 100 ? `Brzmi jak dużo, ale każdy dzień się liczy. Plan na dziś: ${planTxt}.` : `To już blisko. Plan na dziś: ${planTxt}.` };
-    else if (SM.includes(my.st) && st.ms !== my.st) o = { t: `${dni(my.st)} z rzędu`, b: `Dziś dzień ${my.st + 1}. ${my.st >= 30 ? 'To już nawyk, nie wysiłek.' : 'Nie przerywaj teraz.'}`, set: { ms: my.st } };
-    else if (my.st === 0 && idle === 2) o = { t: 'Wczoraj przerwa. Dziś wracasz?', b: 'Nowa seria zaczyna się od jednej lekcji. Ok. 5 minut.' };
-    else if ((day + 3) % 7 === 0 && fr.length) o = { t: 'Nowy tydzień w lidze', b: 'Wszyscy startują od zera. Pierwsza lekcja daje prowadzenie.', u: '#znajomi' };
-    else if (F >= 3) o = pick([
-      { t: nm ? `Dzień dobry, ${nm}` : 'Dzień dobry', b: `Plan na dziś: ${planTxt}. Rano idzie najszybciej.` },
-      { t: 'Kawa i jedna lekcja?', b: `5 minut teraz i wieczór masz luźniejszy. Cel: ${planTxt}.` },
-      { t: 'Zanim dzień się rozkręci', b: `Jedna lekcja rano i masz spokojniejszą głowę. Cel: ${planTxt}.` },
-      c.fc >= 5 && { t: `${c.fc} ${plf(c.fc, 'słówko czeka', 'słówka czekają', 'słówek czeka')} od rana`, b: `Powtórka zajmie ok. ${mins(c.fc, 10)} min. W sam raz na drogę do szkoły.`, u: '#slowka' },
-    ]);
+    if (M) o = { ...M, t: twarde(M.t), b: twarde(M.b) };
+    else if (K) o = { ...K, t: twarde(K.t), b: twarde(K.b), set: { ms: my.st } };
+    else if (my.st === 0 && byl && idle === 2) o = od('wrocisz', c);
+    else if (dow === 0 && fr.length) o = od('liga_start', c, { u: '#znajomi' });
+    else if (F >= 3) o = od('rano', { ...c, fc, sl: ile(fc, 'słówko', 'słówka', 'słówek') });
     if (o) rem({ g: 'rano', ...o }, { ra: day });
   }
   // 7c. w południe (12 do 2 h przed wybraną godziną): powtórka z wczoraj, potem słówka, błędy, powtórki
-  const mid = h >= 12 && h <= Math.min(16, H - 2);
+  const mid = h >= 12 && h <= Math.min(16, H - 2) && !(sw && sw.raz);
   if (!R && room && F >= 2 && mid && S && st.rcp !== day && S.rc !== day && since >= 2 * 36e5) {
     const y = (S.al || {})[day - 1], n = Math.min(7, y && y.length ? new Set(y.map(x => x[0])).size : Object.values(S.q || {}).filter(r => Array.isArray(r) && r[4] === day - 1).length);
-    if (n >= 3) { const m = Math.max(2, Math.round(n * .5)), pq = `${n} ${plf(n, 'pytanie', 'pytania', 'pytań')}`;
-      rem({ ...[{ t: 'Ile zostało z wczoraj?', b: `${n} ${plf(n, 'pytanie kontrolne', 'pytania kontrolne', 'pytań kontrolnych')} z wczorajszej nauki. Ok. ${m} min.` }, { t: 'Szybki test z wczoraj', b: `${cap(pq)}, żeby nic nie uciekło. Ok. ${m} min.` }][(day + hsh(p)) % 2], g: 'recap' }, { rcp: day }); }
+    if (n >= 3) rem(od('wczoraj', { m: Math.max(2, Math.round(n * .5)), pq: ile(n, 'pytanie', 'pytania', 'pytań') }, { g: 'recap' }), { rcp: day });
   }
   if (!R && room && F >= 2 && mid && S && st.pw !== day && !done && idle <= 3 && since >= 2 * 36e5 && (F >= 3 || st.rcp !== day)) {
-    const c = dues(S, day);
+    const d = dues(S, day);
     const o = [
-      c.fc >= 5 && { m: mins(c.fc, 10), t: `${c.fc} ${plf(c.fc, 'słówko', 'słówka', 'słówek')} do powtórki`, b: `Ich termin to dziś. Ok. ${mins(c.fc, 10)} min i wracają do pamięci.`, u: '#slowka' },
-      c.mi >= 3 && { m: mins(c.mi, 40), t: `${c.mi} ${plf(c.mi, 'błąd', 'błędy', 'błędów')} do poprawy`, b: `Każdy poprawiony znika z listy. Ok. ${mins(c.mi, 40)} min.` },
-      c.rv >= 5 && { m: mins(c.rv, 40), t: `${c.rv} ${plf(c.rv, 'zadanie', 'zadania', 'zadań')} do powtórki`, b: `Powtórka utrwala to, co już umiesz. Ok. ${mins(Math.min(c.rv, 20), 40)} min.` },
+      d.fc >= 5 && { m: mins(d.fc, 10), k: 'slowka', c: { sl: ile(d.fc, 'słówko', 'słówka', 'słówek') }, u: '#slowka' },
+      d.mi >= 3 && { m: mins(d.mi, 40), k: 'bledy', c: { n: d.mi, bl: ile(d.mi, 'błąd', 'błędy', 'błędów') } },
+      d.rv >= 5 && { m: mins(d.rv, 40), mt: mins(Math.min(d.rv, 20), 40), k: 'powtorki', c: { zd: ile(d.rv, 'zadanie', 'zadania', 'zadań') } },
     ].filter(Boolean).sort((a, b) => b.m - a.m)[0];
-    if (o) rem({ t: o.t, b: o.b, u: o.u, g: 'powt' }, { pw: day });
+    if (o) rem(od(o.k, { ...o.c, m: o.mt || o.m }, { u: o.u, g: 'powt' }), { pw: day });
   }
-  // 7d. dogrywka: 2 h po przypomnieniu, najpóźniej przed 20, gdy cel dalej niezrobiony
-  if (!R && room && F >= 2 && my && st.rd === day && st.r2 !== day && !done && idle <= 3 && h <= 19 && since >= 2 * 36e5) {
+  // 7d. dogrywka: 2 h po przypomnieniu, najpóźniej przed 20, gdy cel dalej niezrobiony (w święta nie)
+  if (!R && room && F >= 2 && my && st.rd === day && st.r2 !== day && !done && idle <= 3 && h <= 19 && since >= 2 * 36e5 && !(sw && sw.raz)) {
     let o;
     if (P && P.sep && P.done.length && P.todo.length) {
-      const fem = k => ['mat', 'matp', 'matr', 'geo'].includes(k), D = P.done, T = P.todo;
-      o = { t: `${cap(lst(D.map(k => GRN[k])))} ${D.length > 1 ? 'zaliczone' : fem(D[0]) ? 'zaliczona' : 'zaliczony'}`, b: `${T.length > 1 ? 'Zostały' : fem(T[0]) ? 'Została' : 'Został'} ${lst(T.map(k => GRN[k]))}. Do pełnego celu brakuje ${gap} XP.` };
-    } else if (my.td > 0) o = pick([
-      { t: `Dobry start: ${fmtN(my.td)} XP dziś`, b: `Dociśnij do celu. Brakuje ${gap} XP.` },
-      { t: 'Jeszcze kawałek', b: `Do dzisiejszego celu ${gap} XP. Jedna, dwie lekcje.` },
-    ]);
-    else o = pick([
-      { t: 'Jeszcze ani jednej lekcji dziś', b: 'Dzień ucieka. Zacznij od jednej lekcji, ok. 5 minut.' },
-      { t: 'Halo, matura sama się nie zda', b: `Do celu ${gap} XP. Jedna lekcja na rozgrzewkę.` },
-      { t: 'To tylko 5 minut', b: 'Mniej niż jeden odcinek serialu. Odpal lekcję.' },
-    ]);
-    rem({ ...o, g: 'seria' }, { r2: day });
+      const fem = k => ['mat', 'matp', 'matr', 'geo'].includes(k), D = P.done, Z = P.todo;
+      o = { i: 'oczko', t: twarde(`✅ ${cap(lst(D.map(k => GRN[k])))} ${D.length > 1 ? 'zaliczone' : fem(D[0]) ? 'zaliczona' : 'zaliczony'}`), b: twarde(`${Z.length > 1 ? 'Zostały' : fem(Z[0]) ? 'Została' : 'Został'} ${lst(Z.map(k => GRN[k]))}. Brakuje ${gap} XP.`) };
+    } else o = od(my.td > 0 ? 'czesc' : 'dogrywka', c);
+    rem({ ...o, g: 'seria', ...(my.st >= 1 ? { p: 1 } : {}), l: krotko(od('pozniej', c)) }, { r2: day });
   }
   // 7e. ostatni dzwonek o 21, gdy seria trwa, a cel niezrobiony (każdy poziom)
-  if (!R && my && st.rd === day && st.rl !== day && h >= 21 && my.st >= 1 && !done && since >= 1.5 * 36e5) {
-    rem({ ...pick([
-      { t: `Ostatni dzwonek: seria ${dni(my.st)}`, b: `Do północy ${24 - h} h. Jedna lekcja ratuje serię.` },
-      { t: `Seria ${dni(my.st)} zaraz przepadnie`, b: `Zostały ${24 - h} h. 5 minut przed snem i jest uratowana.` },
-      { t: `Seria ${dni(my.st)}: zostały ${24 - h} h`, b: 'Jedna lekcja przed snem i seria leci dalej.' },
-    ]), g: 'seria' }, { rl: day });
-  }
+  if (!R && my && st.rd === day && st.rl !== day && h >= 21 && my.st >= 1 && !done && since >= 1.5 * 36e5)
+    rem(od(frz ? 'dzwonek_mroz' : 'dzwonek', c, { g: 'seria', l: krotko(od('pozniej21', c)) }), { rl: day });
   // wspólna passa po wybranej godzinie: przypomnienie z tego przebiegu dostaje jej treść (mocniejsza niż zwykła), a bez przypomnienia idzie osobno
   if (wsTurn && h >= H && (st.wsa || {})[wsTurn.k] !== day && !(R && R.set && R.set.wsa)) {
-    const W = { t: `@${wsTurn.h} ma już dzisiejszy cel`, b: `Wspólna passa ${dni(wsTurn.v)} czeka na ciebie. Jedna lekcja i ogień rośnie.`, u: '#start', g: 'seria' };
+    const W = od('passa_ty', { x: wsTurn.h, v: dni(wsTurn.v) }, { u: '#start', g: 'seria' });
     if (R) R = { ...R, ...W, set: { ...R.set, wsa: keepDay(st.wsa, wsTurn.k) } };
     else out.push({ ...W, set: { wsa: keepDay(st.wsa, wsTurn.k) } });
   }
@@ -337,7 +312,7 @@ export async function main({ db, send, now = Date.now(), log = console.log, test
   if (!v || !v.pub || !v.priv) { const k = webpush.generateVAPIDKeys(); v = { pub: k.publicKey, priv: k.privateKey, at: now }; await db.doc('srv/vapid').set(v); log('nowe klucze VAPID'); }
   const cfg = (await db.doc('cfg/push').get()).data();
   if (!cfg || cfg.vapid !== v.pub) await db.doc('cfg/push').set({ vapid: v.pub, at: now });
-  send = send || ((sub, data) => webpush.sendNotification(sub, data, { TTL: 6 * 3600, urgency: 'normal', vapidDetails: { subject: SUBJECT, publicKey: v.pub, privateKey: v.priv } }));
+  send = send || ((sub, data, ttl) => webpush.sendNotification(sub, data, { TTL: ttl || 6 * 3600, urgency: 'normal', vapidDetails: { subject: SUBJECT, publicKey: v.pub, privateKey: v.priv } }));
 
   const subs = {};
   for (const d of (await db.collectionGroup('subs').get()).docs) {
@@ -351,7 +326,8 @@ export async function main({ db, send, now = Date.now(), log = console.log, test
   if (!people.length) return R;
   if (test) {
     for (const p of people) for (const x of subs[p]) {
-      try { await send(x.s, JSON.stringify({ t: 'matoorqa działa', b: 'Powiadomienia dochodzą. Kliknij, żeby wejść do apki.', u: '#start', g: 'test' })); R.wyslane++; }
+      const m = wybierz('proba', {}, {}, 'x');
+      try { await send(x.s, JSON.stringify({ t: m.t, b: m.b, i: m.i, u: '#start', g: 'test' })); R.wyslane++; }
       catch (e) { const c = e && e.statusCode; if (c === 404 || c === 410) { R.usuniete++; try { await x.ref.delete(); } catch (z) {} } else { R.bledy++; log('błąd wysyłki: ' + (c || (e && e.message))); } }
     }
     return R;
@@ -370,15 +346,17 @@ export async function main({ db, send, now = Date.now(), log = console.log, test
       const S = dec((await db.doc('data/users/' + p + '/state').get()).data());
       let my = soc[p] ? today(soc[p], day) : null;
       if (!my) my = fromState(S, day);
-      const msgs = st.c.n < PER_DAY ? events(p, soc, st, my, { day, h, H: Math.min(...L.map(x => x.h)), F: L.reduce((a, b) => b.at > a.at ? b : a).f, now, S, adm }).slice(0, Math.min(PER_RUN, PER_DAY - st.c.n)) : [];
+      const msgs = st.c.n < PER_DAY ? events(p, soc, st, my, { day, h, H: Math.min(...L.map(x => x.h)), F: L.reduce((a, b) => b.at > a.at ? b : a).f, now, S, adm, tz: L[0].tz }).slice(0, Math.min(PER_RUN, PER_DAY - st.c.n)) : [];
       for (const m of msgs) {
         let ok = false;
         for (const x of L) {
           if (x.dead) continue;
-          try { await send(x.s, JSON.stringify({ t: m.t, b: m.b, u: m.u, g: m.g })); ok = true; }
+          try { await send(x.s, JSON.stringify({ t: m.t, b: m.b, u: m.u, g: m.g, i: m.i, ...(m.p ? { p: 1 } : {}), ...(m.l ? { l: m.l } : {}) }), m.g === 'seria' ? Math.min(6 * 3600, (24 - h) * 3600 - new Date(now).getUTCMinutes() * 60 - 600) : 0); ok = true; }
           catch (e) { const c = e && e.statusCode; if (c === 404 || c === 410) { x.dead = true; R.usuniete++; try { await x.ref.delete(); } catch (z) {} } else R.bledy++; }
         }
-        if (ok) { R.wyslane++; st.c.n++; Object.assign(st, m.set); }
+        // przypomnienie o serii żyje najdłużej do północy: telefon włączony o 1:00 nie dostaje „znika o północy”
+        // tx: ostatnie 60 odzywek, ti: ostatnia emotka (żeby się nie powtarzały)
+        if (ok) { R.wyslane++; st.c.n++; Object.assign(st, m.set); if (m.id) st.tx = [...arr(st.tx), m.id].slice(-60); st.ti = m.i; }
       }
       if (JSON.stringify(st) !== was) await ref.set(st);
     } catch (e) { R.bledy++; }

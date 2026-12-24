@@ -12,8 +12,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/fav-32.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
 <link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/hanken-grotesk-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style id="mq-fonts">
@@ -197,7 +197,7 @@ window.__mqIntro={
 <script>window.__fbP=new Promise(function(r){window.__fbR=r});window.__fbL=function(){if(window.__fbS)return;window.__fbS=1;var s=document.createElement("script");s.src="fb.js";s.async=true;s.onload=function(){window.__fbR(1)};s.onerror=function(){window.__fbR(0)};document.head.appendChild(s)}</script>
 <script>
 (function(){
-const VER='9e01116c2c0e';
+const VER='13e1494788a7';
 const $=s=>document.querySelector(s);
 const ls=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){return null}};
 const ALPH='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -299,7 +299,7 @@ async function claim(raw){
   return kd.data.k;
 }
 
-const logo='<img class="lk-logo" src="icons/icon-192.png" alt="">';
+const logo='<img class="lk-logo" src="icons/ikona-192.png" alt="">';
 function screen(html){$('#mq-lock').innerHTML=`<div class="lk">${html}</div>`}
 
 function showLock(msg){
