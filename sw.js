@@ -1,7 +1,7 @@
-const C='mq-696b82efd7fd';
+const C='mq-4d401ff86182';
 // skorupa apki (z tą samą wersją co sw.js): pobierana w tle przy instalacji, potem podawana od razu z pamięci,
 // więc start nie czeka na sieć. Nowa wersja instaluje się w tle przy wejściu i działa od następnego otwarcia.
-const CORE=['index.html?v=696b82efd7fd','app.bin?v=696b82efd7fd','fb.js?v=696b82efd7fd','gz.js?v=696b82efd7fd','manifest.webmanifest','icons/ikona-192.png','icons/apple-180.png','icons/badge-96.png'];
+const CORE=['index.html?v=4d401ff86182','app.bin?v=4d401ff86182','fb.js?v=4d401ff86182','gz.js?v=4d401ff86182','manifest.webmanifest','icons/ikona-192.png','icons/apple-180.png','icons/badge-96.png'];
 const AC='mq-ark-1',FC='mq-font-1',XC='mq-snd-1';
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C&&k!==AC&&k!==FC&&k!==XC&&k!=='mq-set').map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});

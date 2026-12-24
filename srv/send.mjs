@@ -4,6 +4,7 @@
 // a przypomnienia przycisk „Przypomnij później” (p) i treść dla kogoś, kto go stuknął (l). Obsługuje to sw.js.
 import admin from 'firebase-admin';
 import webpush from 'web-push';
+import { wiad } from './zacz.mjs';
 import { pathToFileURL } from 'node:url';
 import { wybierz, doMatury, rekord, swieto, twarde, plf, dni, hsh } from './teksty.mjs';
 
@@ -340,13 +341,15 @@ export async function main({ db, send, now = Date.now(), log = console.log, test
     try {
       const L = subs[p]; R.urzadzenia += L.length;
       const { day, h } = local(now, L[0].tz);
-      if (h >= QUIET_FROM || h < QUIET_TO) continue;
+      if (h < QUIET_TO) continue;
+      const cisza = h >= QUIET_FROM; // po 22 milczą przypomnienia, a słowa od kumpla jeszcze dochodzą
       const ref = db.doc('push/' + p), st = (await ref.get()).data() || {}, was = JSON.stringify(st);
       if (!st.c || st.c.d !== day) st.c = { d: day, n: 0 };
       const S = dec((await db.doc('data/users/' + p + '/state').get()).data());
       let my = soc[p] ? today(soc[p], day) : null;
       if (!my) my = fromState(S, day);
-      const msgs = st.c.n < PER_DAY ? events(p, soc, st, my, { day, h, H: Math.min(...L.map(x => x.h)), F: L.reduce((a, b) => b.at > a.at ? b : a).f, now, S, adm, tz: L[0].tz }).slice(0, Math.min(PER_RUN, PER_DAY - st.c.n)) : [];
+      const wm = wiad(p, soc, st, !my || isDone(my), day); if (cisza && !wm) continue; if (wm) st.wsa = wm.set.wsa;
+      const msgs = [...(wm ? [wm] : []), ...(cisza ? [] : st.c.n < PER_DAY ? events(p, soc, st, my, { day, h, H: Math.min(...L.map(x => x.h)), F: L.reduce((a, b) => b.at > a.at ? b : a).f, now, S, adm, tz: L[0].tz }).slice(0, Math.min(PER_RUN, PER_DAY - st.c.n)) : [])].slice(0, PER_RUN);
       for (const m of msgs) {
         let ok = false;
         for (const x of L) {
